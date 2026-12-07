@@ -316,12 +316,12 @@ pgch__format_int(
     char* out,
     size_t out_cap
 ) {
-    uint32_t mag[8];
-    char buf[80];
+    uint32_t mag[16];
+    char buf[160];
     size_t nwords = width / 4;
     bool neg      = false;
 
-    if (width == 0 || width > 32 || width % 4 != 0 || scale >= sizeof(buf)) {
+    if (width == 0 || width > 64 || width % 4 != 0 || scale >= sizeof(buf)) {
         return -1;
     }
     for (size_t i = 0; i < nwords; i++) {
@@ -391,7 +391,7 @@ pgch__read_decimal(const chc_column* col, const chc_type* type, uint64_t row) {
     size_t es;
     const uint8_t* p = (const uint8_t*)chc_column_fixed_data(col, &es);
     uint32_t scale   = (uint32_t)chc_type_decimal_scale(type);
-    char buf[80];
+    char buf[160];
 
     if (es == 4) {
         return NumericGetDatum(
@@ -417,7 +417,7 @@ static Datum
 pgch__read_wide_int(const chc_column* col, chc_kind kind, uint64_t row) {
     size_t width;
     const uint8_t* p = (const uint8_t*)chc_column_fixed_data(col, &width);
-    char buf[80];
+    char buf[160];
 
     if (kind == CHC_UINT64) {
         uint64_t v = pgch__rd_u64(p, row);
@@ -1027,6 +1027,8 @@ pgch_read_value(
     case CHC_UINT128:
     case CHC_INT256:
     case CHC_UINT256:
+    case CHC_INT512:
+    case CHC_UINT512:
         return pgch__read_wide_int(col, kind, row);
     case CHC_FLOAT32:
         return Float4GetDatum(
@@ -1044,6 +1046,7 @@ pgch_read_value(
     case CHC_DECIMAL64:
     case CHC_DECIMAL128:
     case CHC_DECIMAL256:
+    case CHC_DECIMAL512:
         return pgch__read_decimal(col, type, row);
     /* PGCH_NATIVE_SETTINGS makes ClickHouse serialize JSON as document text */
     case CHC_JSON:

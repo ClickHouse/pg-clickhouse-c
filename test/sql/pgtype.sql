@@ -6,7 +6,7 @@ SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
   FROM unnest(ARRAY[
     'Int8', 'Int16', 'Int32', 'Int64',
     'UInt8', 'UInt16', 'UInt32', 'UInt64',
-    'Int128', 'Int256', 'UInt128', 'UInt256',
+    'Int128', 'Int256', 'UInt128', 'UInt256', 'Int512', 'UInt512',
     'Bool', 'Float32', 'Float64', 'BFloat16',
     'String', 'FixedString(5)', 'Enum8(''a'' = 1)', 'Enum16(''a'' = 1)',
     'UUID', 'IPv4', 'IPv6', 'JSON', 'Object(''json'')',
@@ -29,7 +29,8 @@ SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
 SELECT t AS ch_type, c.type
   FROM unnest(ARRAY[
     'Decimal', 'Decimal(9,2)', 'Decimal(76,20)',
-    'Decimal32(4)', 'Decimal64(6)', 'Decimal128(10)', 'Decimal256(30)'
+    'Decimal32(4)', 'Decimal64(6)', 'Decimal128(10)', 'Decimal256(30)',
+    'Decimal512(100)'
 ]) AS t, pgch_pgcolumn(t) AS c;
 
 -- Fractional-second precision caps at the PostgreSQL maximum

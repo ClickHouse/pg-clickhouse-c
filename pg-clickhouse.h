@@ -76,7 +76,7 @@ extern const Oid pgch_kind_oids[CHC_KIND_COUNT];
 /* Report ClickHouse unsigned integer kinds */
 static inline bool
 pgch_kind_is_unsigned(chc_kind kind) {
-    return kind >= CHC_UINT8 && kind <= CHC_UINT256;
+    return kind >= CHC_UINT8 && kind <= CHC_UINT512;
 }
 
 /* Provide powers of ten for supported DateTime64 and Time64 scales */
@@ -371,10 +371,13 @@ const Oid pgch_kind_oids[CHC_KIND_COUNT] = {
     [CHC_UINT128]      = NUMERICOID,
     [CHC_INT256]       = NUMERICOID,
     [CHC_UINT256]      = NUMERICOID,
+    [CHC_INT512]       = NUMERICOID,
+    [CHC_UINT512]      = NUMERICOID,
     [CHC_DECIMAL32]    = NUMERICOID,
     [CHC_DECIMAL64]    = NUMERICOID,
     [CHC_DECIMAL128]   = NUMERICOID,
     [CHC_DECIMAL256]   = NUMERICOID,
+    [CHC_DECIMAL512]   = NUMERICOID,
     [CHC_STRING]       = BYTEAOID,
     [CHC_FIXED_STRING] = BYTEAOID,
     [CHC_ENUM8]        = BYTEAOID,
@@ -593,6 +596,7 @@ pgch_pg_type_for(const chc_type* type, const char* what) {
     case CHC_DECIMAL64:
     case CHC_DECIMAL128:
     case CHC_DECIMAL256:
+    case CHC_DECIMAL512:
         out.typmod = pgch__make_numeric_typmod(
             chc_type_decimal_precision(leaf), chc_type_decimal_scale(leaf)
         );
@@ -610,6 +614,12 @@ pgch_pg_type_for(const chc_type* type, const char* what) {
         break;
     case CHC_UINT256:
         out.typmod = pgch__make_numeric_typmod(78, 0);
+        break;
+    case CHC_INT512:
+        out.typmod = pgch__make_numeric_typmod(154, 0);
+        break;
+    case CHC_UINT512:
+        out.typmod = pgch__make_numeric_typmod(155, 0);
         break;
     case CHC_DATETIME64:
         out.typmod    = Min(chc_type_datetime64_scale(leaf), MAX_TIMESTAMP_PRECISION);

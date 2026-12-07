@@ -788,9 +788,9 @@ pgch__append_row_offs(pgch_buf* data, pgch_buf* offs, const void* p, size_t n) {
 /* Decimal and ClickHouse integers outside bigint's range map from numeric */
 static inline bool
 pgch__kind_maps_to_numeric(chc_kind kind) {
-    return (kind >= CHC_DECIMAL32 && kind <= CHC_DECIMAL256) || kind == CHC_UINT64 ||
-           kind == CHC_INT128 || kind == CHC_UINT128 || kind == CHC_INT256 ||
-           kind == CHC_UINT256;
+    return (kind >= CHC_INT128 && kind <= CHC_INT512) ||
+           (kind >= CHC_UINT64 && kind <= CHC_UINT512) ||
+           (kind >= CHC_DECIMAL32 && kind <= CHC_DECIMAL512);
 }
 
 /* ClickHouse stores Decimal and wide integers as little-endian two's complement */
@@ -814,9 +814,9 @@ pgch__number_to_bytes(const char* s, const chc_type* type, size_t width, uint8_t
     size_t flen      = strlen(frac);
     size_t ndig      = ilen + scale;
 
-    uint32_t mag[8] = {};
-    size_t nwords   = width / 4;
-    bool spilled    = false;
+    uint32_t mag[16] = {};
+    size_t nwords    = width / 4;
+    bool spilled     = false;
 
     for (size_t i = 0; i < ndig; i++) {
         char c = i < ilen ? s[i] : i - ilen < flen ? frac[i - ilen] : '0';
@@ -1074,7 +1074,7 @@ pgch__append_number(pgch_writer* w, size_t col, const char* digits, bool isnull)
     pgch__node* node  = pgch__resolve_leaf(w, col, isnull);
     pgch_buf* data    = pgch__fixed_data(node);
     size_t width      = node->fixed.elem_size;
-    uint8_t raw[32]   = {};
+    uint8_t raw[64]   = {};
 
     Assert(pgch__kind_maps_to_numeric(node->kind));
     if (!isnull) {

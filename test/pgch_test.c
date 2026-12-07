@@ -544,6 +544,7 @@ static const type_doc type_docs[] = {
     { "Decimal64", "S", "4", "numeric(18,S)" },
     { "Decimal128", "S", "4", "numeric(38,S)" },
     { "Decimal256", "S", "4", "numeric(76,S)" },
+    { "Decimal512", "S", "4", "numeric(153,S)" },
     { "Enum8",
      NULL, "'a' = 1",
      NULL, "Decodes label; PG enums with matching labels qualify",
@@ -1390,12 +1391,12 @@ pgch_reader_probe(PG_FUNCTION_ARGS) {
 
         pgch_read_value(&col, parse_ch_type_cstr("Int128", NULL), 0, &valtype, &isnull);
     } else if (strcmp(what, "read_decimal_scale") == 0) {
-        uint8_t wide[32] = {};
+        uint8_t wide[64] = {};
         chc_column col   = chc_build_fixed(wide, sizeof wide, 1);
-        chc_type* t      = parse_ch_type_cstr("Decimal256(76)", NULL);
+        chc_type* t      = parse_ch_type_cstr("Decimal512(153)", NULL);
 
-        /* Parser caps scale at the declared precision, 76 digits */
-        t->decimal.scale = 79;
+        /* Parser caps scale at the declared precision, 153 digits */
+        t->decimal.scale = 159;
         pgch_read_value(&col, t, 0, &valtype, &isnull);
     } else if (strcmp(what, "read_many_points") == 0) {
         uint64_t offs[1]   = { (uint64_t)INT_MAX };
