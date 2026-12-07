@@ -36,6 +36,7 @@ rules. Reading and writing may not preserve original types or values.
 | Decimal64(S)                 | numeric(18,S)               | xid8, oid8                                |                                                      |
 | Decimal128(S)                | numeric(38,S)               | xid8, oid8                                |                                                      |
 | Decimal256(S)                | numeric(76,S)               | xid8, oid8                                |                                                      |
+| Decimal512(S)                | numeric(153,S)              | xid8, oid8                                |                                                      |
 | Enum8                        | text                        | bytea; input-compatible types             | Decodes label; PG enums with matching labels qualify |
 | Enum16                       | text                        | bytea; input-compatible types             | Decodes label; PG enums with matching labels qualify |
 | FixedString(N)               | text                        | bytea; input-compatible types             | Only bytea keeps trailing NULs                       |
@@ -49,6 +50,7 @@ rules. Reading and writing may not preserve original types or values.
 | Int64                        | bigint                      |                                           |                                                      |
 | Int128                       | numeric(39,0)               | xid8, oid8                                |                                                      |
 | Int256                       | numeric(77,0)               | xid8, oid8                                |                                                      |
+| Int512                       | numeric(154,0)              | xid8, oid8                                |                                                      |
 | IntervalDay                  | interval                    | smallint, integer, bigint                 | Integers receive unit counts                         |
 | IntervalHour                 | interval                    | smallint, integer, bigint                 | Integers receive unit counts                         |
 | IntervalMicrosecond          | interval                    | smallint, integer, bigint                 | Integers receive unit counts                         |
@@ -83,6 +85,7 @@ rules. Reading and writing may not preserve original types or values.
 | UInt64                       | numeric(20,0)               | xid8, oid8                                |                                                      |
 | UInt128                      | numeric(39,0)               | xid8, oid8                                |                                                      |
 | UInt256                      | numeric(78,0)               | xid8, oid8                                |                                                      |
+| UInt512                      | numeric(155,0)              | xid8, oid8                                |                                                      |
 | UUID                         | uuid                        |                                           |                                                      |
 <!-- TYPE-TABLE-END -->
 

@@ -5,7 +5,7 @@ SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
   FROM unnest(ARRAY[
     'Int8', 'Int16', 'Int32', 'Int64',
     'UInt8', 'UInt16', 'UInt32', 'UInt64',
-    'Int128', 'Int256', 'UInt128', 'UInt256',
+    'Int128', 'Int256', 'UInt128', 'UInt256', 'Int512', 'UInt512',
     'Bool', 'Float32', 'Float64', 'BFloat16',
     'String', 'FixedString(5)', 'Enum8(''a'' = 1)', 'Enum16(''a'' = 1)',
     'UUID', 'IPv4', 'IPv6', 'JSON', 'Object(''json'')',
@@ -26,6 +26,8 @@ SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
  Int256                    | numeric(77,0)            |     0 | f        | t
  UInt128                   | numeric(39,0)            |     0 | f        | t
  UInt256                   | numeric(78,0)            |     0 | f        | t
+ Int512                    | numeric(154,0)           |     0 | f        | t
+ UInt512                   | numeric(155,0)           |     0 | f        | t
  Bool                      | boolean                  |     0 | f        | t
  Float32                   | real                     |     0 | f        | t
  Float64                   | double precision         |     0 | f        | t
@@ -47,7 +49,7 @@ SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
  IntervalNanosecond        | interval                 |     0 | f        | t
  IntervalDay               | interval                 |     0 | f        | t
  IntervalYear              | interval                 |     0 | f        | t
-(33 rows)
+(35 rows)
 
 -- Nothing describes no column, so it maps to no type
 SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
@@ -79,18 +81,20 @@ SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
 SELECT t AS ch_type, c.type
   FROM unnest(ARRAY[
     'Decimal', 'Decimal(9,2)', 'Decimal(76,20)',
-    'Decimal32(4)', 'Decimal64(6)', 'Decimal128(10)', 'Decimal256(30)'
+    'Decimal32(4)', 'Decimal64(6)', 'Decimal128(10)', 'Decimal256(30)',
+    'Decimal512(100)'
 ]) AS t, pgch_pgcolumn(t) AS c;
-    ch_type     |      type      
-----------------+----------------
- Decimal        | numeric(38,0)
- Decimal(9,2)   | numeric(9,2)
- Decimal(76,20) | numeric(76,20)
- Decimal32(4)   | numeric(9,4)
- Decimal64(6)   | numeric(18,6)
- Decimal128(10) | numeric(38,10)
- Decimal256(30) | numeric(76,30)
-(7 rows)
+     ch_type     |       type       
+-----------------+------------------
+ Decimal         | numeric(38,0)
+ Decimal(9,2)    | numeric(9,2)
+ Decimal(76,20)  | numeric(76,20)
+ Decimal32(4)    | numeric(9,4)
+ Decimal64(6)    | numeric(18,6)
+ Decimal128(10)  | numeric(38,10)
+ Decimal256(30)  | numeric(76,30)
+ Decimal512(100) | numeric(153,100)
+(8 rows)
 
 -- Fractional-second precision caps at the PostgreSQL maximum
 SELECT t AS ch_type, c.type, c.truncated
