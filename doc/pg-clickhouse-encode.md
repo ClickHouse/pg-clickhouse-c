@@ -122,6 +122,12 @@ rejects them.
 
 NULL requires a nullable destination, except for arrays handled by policy below.
 
+`pgch_append_default` appends ClickHouse's default in place of a value, for
+columns the source never supplied. It writes NULL into `Nullable`, empty
+`String`, `Array` and `Map`, `{}` into `JSON`, lowest declared value into
+`Enum`, zeros into `QBit` elements and `Tuple` fields, and zero into other
+types.
+
 `pgch_append_slot` appends one row from slot. It skips dropped and generated
 attributes, matching `pgch_structure_from_tupdesc`. Build writer from same
 descriptor and options to preserve column order.

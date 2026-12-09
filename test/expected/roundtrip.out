@@ -1213,3 +1213,43 @@ SELECT pgch_decode(pgch_block(t, 1, payload)) AS decoded,
  {"{1.5,-2,3,0,0,0,0,0,0.1}"} | t
 (1 row)
 
+-- Column defaults, Enum taking its lowest value
+SELECT t, pgch_decode(pgch_encode_default(t)) AS val
+  FROM unnest(ARRAY['Int64', 'UInt8', 'Int512', 'Decimal(76, 5)', 'Float64',
+                    'Bool', 'Date', 'DateTime64(3, ''UTC'')', 'UUID', 'IPv4',
+                    'IPv6', 'FixedString(3)', 'Enum8(''b'' = 2, ''a'' = -1)',
+                    'Enum16(''x'' = 300, ''y'' = 301)', 'String', 'JSON',
+                    'Nullable(Int64)', 'LowCardinality(String)',
+                    'LowCardinality(Nullable(String))', 'Array(Int32)',
+                    'Map(String, Int32)', 'Tuple(Int32, String)', 'Point', 'Ring',
+                    'QBit(Float32, 3)']) WITH ORDINALITY u(t, ord)
+ ORDER BY ord;
+                t                 |                  val                   
+----------------------------------+----------------------------------------
+ Int64                            | {0}
+ UInt8                            | {0}
+ Int512                           | {0}
+ Decimal(76, 5)                   | {0.00000}
+ Float64                          | {0}
+ Bool                             | {f}
+ Date                             | {1970-01-01}
+ DateTime64(3, 'UTC')             | {"1970-01-01 00:00:00+00"}
+ UUID                             | {00000000-0000-0000-0000-000000000000}
+ IPv4                             | {0.0.0.0}
+ IPv6                             | {::}
+ FixedString(3)                   | {""}
+ Enum8('b' = 2, 'a' = -1)         | {a}
+ Enum16('x' = 300, 'y' = 301)     | {x}
+ String                           | {""}
+ JSON                             | {"{}"}
+ Nullable(Int64)                  | {NULL}
+ LowCardinality(String)           | {""}
+ LowCardinality(Nullable(String)) | {NULL}
+ Array(Int32)                     | {"{}"}
+ Map(String, Int32)               | {"{}"}
+ Tuple(Int32, String)             | {"(0,\"\")"}
+ Point                            | {"(0,0)"}
+ Ring                             | {NULL}
+ QBit(Float32, 3)                 | {"{0,0,0}"}
+(25 rows)
+
