@@ -15,6 +15,8 @@ SELECT pgch_writer_probe('nesting');
 ERROR:  pgch: mismatched Array and Tuple nesting
 SELECT pgch_writer_probe('append_range');
 ERROR:  pgch: column 9 out of range
+SELECT pgch_writer_probe('default_range');
+ERROR:  pgch: column 9 out of range
 SELECT pgch_writer_probe('unnamed');
 ERROR:  pgch: cannot append NULL to NOT NULL Int32 column 0
 SELECT pgch_writer_probe('array_into_tuple');

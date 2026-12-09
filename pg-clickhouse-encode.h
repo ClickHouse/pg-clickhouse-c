@@ -76,6 +76,13 @@ extern void
 pgch_append_datum(pgch_writer* w, size_t col, Datum val, Oid valtype, bool isnull);
 
 /*
+ * Append ClickHouse default: NULL for Nullable, empty String, Array and Map,
+ * {} for JSON, lowest value for Enum, zero otherwise
+ */
+extern void
+pgch_append_default(pgch_writer* w, size_t col);
+
+/*
  * Append one slot
  * Skip dropped and generated attributes like pgch_structure_from_tupdesc
  */
@@ -974,6 +981,19 @@ pgch__append_raw(pgch_writer* w, size_t col, const void* p, size_t n, bool isnul
 }
 
 static void
+pgch__append_enum(pgch_buf* data, chc_kind k, int64_t val) {
+    if (k == CHC_ENUM8) {
+        int8_t v = (int8_t)val;
+
+        pgch_buf_append(data, &v, 1);
+    } else {
+        uint16_t v = PGCH__LE16((uint16_t)(int16_t)val);
+
+        pgch_buf_append(data, &v, 2);
+    }
+}
+
+static void
 pgch__append_bytes_fixed(pgch__node* node, const void* p, size_t n, bool isnull) {
     chc_kind k     = node->kind;
     pgch_buf* data = &node->fixed.data;
@@ -1029,15 +1049,7 @@ pgch__append_bytes_fixed(pgch__node* node, const void* p, size_t n, bool isnull)
                 (const char*)p
             );
         }
-        if (k == CHC_ENUM8) {
-            int8_t v = (int8_t)val;
-
-            pgch_buf_append(data, &v, 1);
-        } else {
-            uint16_t v = PGCH__LE16((uint16_t)(int16_t)val);
-
-            pgch_buf_append(data, &v, 2);
-        }
+        pgch__append_enum(data, k, val);
         return;
     }
     pg_unreachable();
@@ -1273,6 +1285,66 @@ pgch__append_null_array(pgch_writer* w, size_t col) {
     }
     pgch__offs_push(&node->array.offs, pgch__node_rows(node->array.values));
     MemoryContextSwitchTo(old);
+}
+
+static void
+pgch__append_default_node(pgch__node* node) {
+    static const uint8_t null = 1;
+
+    switch (node->layout) {
+    case CHC_COL_NULLABLE:
+        pgch_buf_append(&node->nullable.null_map, &null, 1);
+        pgch__append_default_node(node->nullable.inner);
+        return;
+    case CHC_COL_LOW_CARDINALITY:
+        if (node->lc.inner_nullable) {
+            pgch_buf_append(&node->lc.null_map, &null, 1);
+        }
+        pgch__append_default_node(node->lc.values);
+        return;
+    case CHC_COL_ARRAY:
+        /* QBit holds exactly its dimension count of elements */
+        if (node->kind == CHC_QBIT) {
+            for (size_t i = chc_type_qbit_dimension(node->type); i > 0; i--) {
+                pgch__append_default_node(node->array.values);
+            }
+        }
+        pgch__offs_push(&node->array.offs, pgch__node_rows(node->array.values));
+        return;
+    case CHC_COL_TUPLE:
+        for (size_t i = 0; i < node->tuple.arity; i++) {
+            pgch__append_default_node(node->tuple.children[i]);
+        }
+        return;
+    case CHC_COL_STRING:
+        pgch__append_row_offs(
+            &node->str.data, &node->str.offs, "{}", node->str.is_json ? 2 : 0
+        );
+        return;
+    case CHC_COL_FIXED:
+        /* ClickHouse defaults Enum to its lowest value, which need not be zero */
+        if (node->kind == CHC_ENUM8 || node->kind == CHC_ENUM16) {
+            int64_t low = 0;
+
+            for (size_t i = 0; i < chc_type_enum_count(node->type); i++) {
+                const char* en;
+                size_t el;
+                int64_t ev;
+
+                chc_type_enum_at(node->type, i, &en, &el, &ev);
+                if (i == 0 || ev < low) {
+                    low = ev;
+                }
+            }
+            pgch__append_enum(&node->fixed.data, node->kind, low);
+        } else {
+            pgch_buf_append_zero(&node->fixed.data, node->fixed.elem_size);
+        }
+        return;
+    case CHC_COL_NOTHING:
+        pg_unreachable();
+    }
+    pg_unreachable();
 }
 
 /* Fill the Float64 leaves left to right, a nested Point taking two values */
@@ -2152,6 +2224,19 @@ pgch_append_datum(pgch_writer* w, size_t col, Datum val, Oid valtype, bool isnul
         pgch_errorf(ERRCODE_FDW_ERROR, "column %zu out of range", col);
     }
     pgch__append_one(w, col, pgch_column_kind(w, col), val, valtype, isnull);
+}
+
+void
+pgch_append_default(pgch_writer* w, size_t col) {
+    if (!w->cursor_len && col >= w->ncols) {
+        pgch_errorf(ERRCODE_FDW_ERROR, "column %zu out of range", col);
+    }
+    MemoryContext old = MemoryContextSwitchTo(w->cxt);
+    pgch__node* node  = pgch__cursor_node(w, col);
+
+    pgch__cursor_step(w);
+    pgch__append_default_node(node);
+    MemoryContextSwitchTo(old);
 }
 
 void

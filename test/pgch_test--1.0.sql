@@ -6,6 +6,9 @@ CREATE FUNCTION pgch_encode(ch_type text, val anyelement) RETURNS bytea
 CREATE FUNCTION pgch_encode_rows(ch_type text, vals anyarray) RETURNS bytea
     AS 'MODULE_PATHNAME' LANGUAGE c CALLED ON NULL INPUT;
 
+CREATE FUNCTION pgch_encode_default(ch_type text) RETURNS bytea
+    AS 'MODULE_PATHNAME' LANGUAGE c STRICT;
+
 CREATE FUNCTION pgch_encode_valid_rows(ch_type text, vals anyarray) RETURNS bytea
     AS 'MODULE_PATHNAME' LANGUAGE c STRICT;
 

@@ -668,3 +668,15 @@ SELECT pgch_decode(pgch_block(t, 1, payload)) AS decoded,
        substring(pgch_encode(t, v) FROM octet_length(pgch_encode(t, v))
                  - octet_length(payload) + 1) = payload AS encoded
   FROM fixture;
+
+-- Column defaults, Enum taking its lowest value
+SELECT t, pgch_decode(pgch_encode_default(t)) AS val
+  FROM unnest(ARRAY['Int64', 'UInt8', 'Int512', 'Decimal(76, 5)', 'Float64',
+                    'Bool', 'Date', 'DateTime64(3, ''UTC'')', 'UUID', 'IPv4',
+                    'IPv6', 'FixedString(3)', 'Enum8(''b'' = 2, ''a'' = -1)',
+                    'Enum16(''x'' = 300, ''y'' = 301)', 'String', 'JSON',
+                    'Nullable(Int64)', 'LowCardinality(String)',
+                    'LowCardinality(Nullable(String))', 'Array(Int32)',
+                    'Map(String, Int32)', 'Tuple(Int32, String)', 'Point', 'Ring',
+                    'QBit(Float32, 3)']) WITH ORDINALITY u(t, ord)
+ ORDER BY ord;

@@ -104,7 +104,11 @@ encode_rows(text* chtype, Datum* vals, bool* nulls, int nrows, Oid valtype) {
     chc_err err = {};
 
     for (int i = 0; i < nrows; i++) {
-        pgch_append_datum(w, 0, vals[i], valtype, nulls[i]);
+        if (vals) {
+            pgch_append_datum(w, 0, vals[i], valtype, nulls[i]);
+        } else {
+            pgch_append_default(w, 0);
+        }
     }
 
     if (pgch_writer_rows(w) != (size_t)nrows) {
@@ -139,6 +143,14 @@ pgch_encode(PG_FUNCTION_ARGS) {
         PG_RETURN_NULL();
     }
     PG_RETURN_BYTEA_P(encode_rows(PG_GETARG_TEXT_PP(0), &val, &isnull, 1, valtype));
+}
+
+PG_FUNCTION_INFO_V1(pgch_encode_default);
+
+/* Encode one row of column default */
+Datum
+pgch_encode_default(PG_FUNCTION_ARGS) {
+    PG_RETURN_BYTEA_P(encode_rows(PG_GETARG_TEXT_PP(0), NULL, NULL, 1, InvalidOid));
 }
 
 PG_FUNCTION_INFO_V1(pgch_encode_rows);
@@ -1211,6 +1223,9 @@ pgch_writer_probe(PG_FUNCTION_ARGS) {
     } else if (strcmp(what, "append_range") == 0) {
         w = writer_for_decl("Int32", "c");
         append_int(w, 9, 1);
+    } else if (strcmp(what, "default_range") == 0) {
+        w = writer_for_decl("Int32", "c");
+        pgch_append_default(w, 9);
     } else if (strcmp(what, "unnamed") == 0) {
         w = writer_for_decl("Int32", "");
         pgch_append_datum(w, 0, (Datum)0, INT4OID, true);
