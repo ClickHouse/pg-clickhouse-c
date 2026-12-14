@@ -22,7 +22,8 @@ SELECT pgch_pgcolumn('Array(Nothing)');
 -- Geometric types map onto their PostgreSQL counterparts, multi-forms as arrays
 SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
   FROM unnest(ARRAY[
-    'Point', 'Ring', 'LineString', 'Polygon', 'MultiPolygon', 'MultiLineString'
+    'Point', 'Ring', 'LineString', 'MultiPoint', 'Polygon', 'MultiPolygon',
+    'MultiLineString'
 ]) AS t, pgch_pgcolumn(t) AS c;
 
 -- Decimal keeps precision and scale, width defaults come from the declaration
@@ -93,7 +94,7 @@ SELECT t AS ch_type, c.type, c.ndims
 -- QBit adds one array dimension
 SELECT t AS ch_type, c.type, c.ndims, c.nullable
   FROM unnest(ARRAY[
-    'QBit(Float32, 2)', 'QBit(Float64, 2)', 'QBit(BFloat16, 2)',
+    'QBit(Float32, 2)', 'QBit(Float64, 2)', 'QBit(BFloat16, 2)', 'QBit(Int8, 2)',
     'Nullable(QBit(Float32, 2))', 'Array(QBit(Float32, 2))'
 ]) AS t, pgch_pgcolumn(t) AS c;
 

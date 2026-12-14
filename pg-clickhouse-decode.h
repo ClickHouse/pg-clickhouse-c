@@ -723,6 +723,9 @@ pgch__array_item(const chc_type* type, const chc_type** leaf, int* ndim) {
         case CHC_MULTI_LINE_STRING:
             *ndim = dims + 1;
             return pgch_kind_oids[CHC_LINE_STRING];
+        case CHC_MULTI_POINT:
+            *ndim = dims + 1;
+            return pgch_kind_oids[CHC_POINT];
         /* QBit holds an array of its element type */
         case CHC_QBIT:
             *ndim = dims + 1;
@@ -786,8 +789,9 @@ pgch__read_array(
 }
 
 /*
- * QBit stores one bit plane per element bit, most significant first. Element
- * j of a plane is bit j % 8 of its byte nbytes - 1 - j / 8.
+ * QBit splits elements into groups of stride, each group storing one bit plane
+ * per element bit, most significant first. Element j of a group's plane is bit
+ * j % 8 of its byte nbytes - 1 - j / 8
  */
 static Datum
 pgch__read_qbit(
@@ -798,30 +802,37 @@ pgch__read_qbit(
     bool* is_null
 ) {
     size_t dims      = chc_type_qbit_dimension(type);
+    size_t stride    = chc_type_qbit_stride(type);
     size_t bits      = chc_type_qbit_element_size(type);
-    size_t nbytes    = (dims + 7) / 8;
+    size_t nbytes    = (stride + 7) / 8;
     uint64_t* raw    = (uint64_t*)palloc0(sizeof(uint64_t) * dims);
     pgch_array* slot = (pgch_array*)palloc(sizeof(pgch_array));
 
-    for (size_t p = 0; p < bits; p++) {
-        const uint8_t* plane = (const uint8_t*)chc_column_fixed_data(
-                                   chc_column_tuple_child(col, p), NULL
-                               ) +
-                               row * nbytes;
+    for (size_t g = 0; g < dims / stride; g++) {
+        uint64_t* group = raw + g * stride;
 
-        for (size_t j = 0; j < dims; j++) {
-            raw[j] = raw[j] << 1 | ((plane[nbytes - 1 - j / 8] >> (j % 8)) & 1);
+        for (size_t p = 0; p < bits; p++) {
+            const uint8_t* plane = (const uint8_t*)chc_column_fixed_data(
+                                       chc_column_tuple_child(col, g * bits + p), NULL
+                                   ) +
+                                   row * nbytes;
+
+            for (size_t j = 0; j < stride; j++) {
+                group[j] = group[j] << 1 | ((plane[nbytes - 1 - j / 8] >> (j % 8)) & 1);
+            }
         }
     }
 
     slot->len       = dims;
     slot->ndim      = 1;
     slot->type      = type;
-    slot->item_type = bits == 64 ? FLOAT8OID : FLOAT4OID;
+    slot->item_type = pgch_kind_oids[chc_type_kind(chc_type_child(type, 0))];
     slot->datums    = (Datum*)palloc(sizeof(Datum) * dims);
     slot->nulls     = (bool*)palloc0(sizeof(bool) * dims);
     for (size_t j = 0; j < dims; j++) {
-        if (bits == 64) {
+        if (bits == 8) {
+            slot->datums[j] = Int16GetDatum((int8)raw[j]);
+        } else if (bits == 64) {
             double v;
 
             memcpy(&v, &raw[j], sizeof v);
@@ -858,13 +869,14 @@ pgch__read_geo_array(
     const chc_column* inner = chc_column_array_values(col);
     pgch_array* slot        = (pgch_array*)palloc(sizeof(pgch_array));
 
-    slot->len  = len;
-    slot->ndim = kind == CHC_MULTI_POLYGON ? 2 : 1;
-    slot->item_type =
-        pgch_kind_oids[kind == CHC_MULTI_LINE_STRING ? CHC_LINE_STRING : CHC_RING];
-    slot->type   = type;
-    slot->datums = len ? (Datum*)palloc0(sizeof(Datum) * len) : NULL;
-    slot->nulls  = len ? (bool*)palloc0(sizeof(bool) * len) : NULL;
+    slot->len       = len;
+    slot->ndim      = kind == CHC_MULTI_POLYGON ? 2 : 1;
+    slot->item_type = kind == CHC_MULTI_LINE_STRING ? PATHOID
+                      : kind == CHC_MULTI_POINT     ? POINTOID
+                                                    : POLYGONOID;
+    slot->type      = type;
+    slot->datums    = len ? (Datum*)palloc0(sizeof(Datum) * len) : NULL;
+    slot->nulls     = len ? (bool*)palloc0(sizeof(bool) * len) : NULL;
 
     /* Geo types carry no children, so a level's element kind follows from the kind */
     for (uint64_t i = 0; i < len; i++) {
@@ -876,8 +888,9 @@ pgch__read_geo_array(
                 ? pgch__read_geo_array(
                       inner, NULL, CHC_POLYGON, start + i, &scratch, isnull
                   )
-            : kind == CHC_POLYGON ? pgch__read_polygon(inner, start + i, isnull)
-                                  : pgch__read_path(inner, start + i, isnull);
+            : kind == CHC_POLYGON     ? pgch__read_polygon(inner, start + i, isnull)
+            : kind == CHC_MULTI_POINT ? pgch__read_point(inner, start + i)
+                                      : pgch__read_path(inner, start + i, isnull);
     }
 
     *valtype = ANYARRAYOID;
@@ -1152,6 +1165,7 @@ pgch_read_value(
     case CHC_POLYGON:
     case CHC_MULTI_POLYGON:
     case CHC_MULTI_LINE_STRING:
+    case CHC_MULTI_POINT:
         return pgch__read_geo_array(col, type, kind, row, valtype, is_null);
     case CHC_IPV4:
         return pgch__read_ipv4(col, row);
@@ -1215,6 +1229,7 @@ pgch__append_shape(StringInfo buf, const chc_type* type) {
     case CHC_POLYGON:
     case CHC_MULTI_POLYGON:
     case CHC_MULTI_LINE_STRING:
+    case CHC_MULTI_POINT:
         appendStringInfo(buf, "g%d;", (int)kind);
         return;
     case CHC_QBIT:
@@ -1285,12 +1300,13 @@ pgch__check_type(const chc_type* type) {
         }
         return NULL;
     }
-    /* QBit holds floats, and geo arrays Rings or LineStrings, all of which PostgreSQL
-     * has */
+    /* QBit holds numbers, and geo arrays Points, Rings or LineStrings, all of which
+     * PostgreSQL has */
     case CHC_QBIT:
     case CHC_POLYGON:
     case CHC_MULTI_POLYGON:
     case CHC_MULTI_LINE_STRING:
+    case CHC_MULTI_POINT:
         return NULL;
     default:
         if (!OidIsValid(pgch_kind_oids[chc_type_kind(type)])) {

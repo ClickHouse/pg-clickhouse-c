@@ -318,8 +318,9 @@ pgch__geo_node(chc_kind kind) {
 }
 
 /*
- * Geo types nest Arrays over Point, which is Tuple(Float64, Float64): Ring and
- * LineString one level, Polygon and MultiLineString two, MultiPolygon three
+ * Geo types nest Arrays over Point, which is Tuple(Float64, Float64): Ring,
+ * LineString and MultiPoint one level, Polygon and MultiLineString two,
+ * MultiPolygon three
  */
 static void
 pgch__geo_fill(pgch__node* n, chc_kind kind) {
@@ -344,6 +345,7 @@ pgch__geo_fill(pgch__node* n, chc_kind kind) {
     switch (kind) {
     case CHC_RING:
     case CHC_LINE_STRING:
+    case CHC_MULTI_POINT:
         inner = CHC_POINT;
         break;
     case CHC_POLYGON:
@@ -428,6 +430,7 @@ pgch__node_new(const chc_type* t) {
     case CHC_POINT:
     case CHC_RING:
     case CHC_LINE_STRING:
+    case CHC_MULTI_POINT:
     case CHC_POLYGON:
     case CHC_MULTI_POLYGON:
     case CHC_MULTI_LINE_STRING:
@@ -1617,7 +1620,7 @@ static inline bool
 pgch__kind_takes_array(chc_kind kind) {
     return kind == CHC_ARRAY || kind == CHC_MAP || kind == CHC_NESTED ||
            kind == CHC_POLYGON || kind == CHC_MULTI_POLYGON ||
-           kind == CHC_MULTI_LINE_STRING || kind == CHC_QBIT;
+           kind == CHC_MULTI_LINE_STRING || kind == CHC_MULTI_POINT || kind == CHC_QBIT;
 }
 
 /* Layout of a pgvector vector, matching struct Vector in pgvector's vector.h */
@@ -2349,9 +2352,10 @@ pgch__finalize_lc(pgch__node* node) {
 }
 
 /*
- * QBit sends bit p of each element, most significant first, as plane p. Element
- * j of a plane is bit j % 8 of its byte nbytes - 1 - j / 8. NULL rows hold no
- * elements and send zeros
+ * QBit splits elements into groups of stride, sending bit p of each element,
+ * most significant first, as plane p of its group. Element j of a group's plane
+ * is bit j % 8 of its byte nbytes - 1 - j / 8. NULL rows hold no elements and
+ * send zeros
  */
 static chc_column
 pgch__finalize_qbit(const pgch__node* n) {
@@ -2360,17 +2364,21 @@ pgch__finalize_qbit(const pgch__node* n) {
     size_t rows          = pgch__offs_len(&n->array.offs);
     size_t width         = n->array.values->fixed.elem_size;
     size_t bits          = width * 8;
-    size_t nbytes        = (chc_type_qbit_dimension(n->type) + 7) / 8;
+    size_t stride        = chc_type_qbit_stride(n->type);
+    size_t nplanes       = bits * (chc_type_qbit_dimension(n->type) / stride);
+    size_t nbytes        = (stride + 7) / 8;
     size_t plane_size    = rows * nbytes;
     uint8_t* data =
-        palloc_extended(bits * plane_size, MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
-    chc_column* planes    = palloc(bits * sizeof(*planes));
-    chc_column** children = palloc(bits * sizeof(*children));
+        palloc_extended(nplanes * plane_size, MCXT_ALLOC_HUGE | MCXT_ALLOC_ZERO);
+    chc_column* planes    = palloc(nplanes * sizeof(*planes));
+    chc_column** children = palloc(nplanes * sizeof(*children));
 
     for (size_t r = 0, start = 0; r < rows; start = offs[r++]) {
-        for (size_t j = 0; start + j < offs[r]; j++) {
-            const uint8_t* elem = src + (start + j) * width;
-            uint8_t* byte       = data + r * nbytes + nbytes - 1 - j / 8;
+        for (size_t i = 0; start + i < offs[r]; i++) {
+            const uint8_t* elem = src + (start + i) * width;
+            size_t j            = i % stride;
+            uint8_t* byte =
+                data + (i / stride * bits * rows + r) * nbytes + nbytes - 1 - j / 8;
 
             for (size_t p = 0; p < bits; p++) {
                 size_t bit = bits - 1 - p;
@@ -2379,11 +2387,11 @@ pgch__finalize_qbit(const pgch__node* n) {
             }
         }
     }
-    for (size_t p = 0; p < bits; p++) {
+    for (size_t p = 0; p < nplanes; p++) {
         planes[p]   = chc_build_fixed(data + p * plane_size, nbytes, rows);
         children[p] = &planes[p];
     }
-    return chc_build_tuple(children, bits);
+    return chc_build_tuple(children, nplanes);
 }
 
 static chc_column*

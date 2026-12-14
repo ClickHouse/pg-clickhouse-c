@@ -448,10 +448,11 @@ pgch__datum_oid(const chc_type* type, const char* what) {
     case CHC_SIMPLE_AGGREGATE_FUNCTION:
         return pgch__datum_oid(chc_type_child(type, 0), what);
     case CHC_ARRAY:
-    /* Geo types above Ring and LineString nest Array layers over them */
+    /* Geo types above Point, Ring and LineString nest Array layers over them */
     case CHC_POLYGON:
     case CHC_MULTI_POLYGON:
     case CHC_MULTI_LINE_STRING:
+    case CHC_MULTI_POINT:
     /* Map and Nested map to PostgreSQL arrays of records */
     case CHC_MAP:
     case CHC_NESTED:
@@ -509,11 +510,13 @@ pgch_native_oid_for(const chc_type* type, const char* what) {
         return POLYGONARRAYOID;
     case CHC_MULTI_LINE_STRING:
         return PATHARRAYOID;
+    case CHC_MULTI_POINT:
+        return POINTARRAYOID;
     case CHC_MAP:
     case CHC_NESTED:
         return RECORDARRAYOID;
     case CHC_QBIT:
-        return chc_type_qbit_element_size(type) == 64 ? FLOAT8ARRAYOID : FLOAT4ARRAYOID;
+        return get_array_type(pgch_kind_oids[chc_type_kind(chc_type_child(type, 0))]);
     case CHC_ARRAY: {
         /* PostgreSQL uses one array type for every nesting depth */
         const chc_type* leaf = type;
@@ -638,6 +641,7 @@ pgch_pg_type_for(const chc_type* type, const char* what) {
     case CHC_NESTED:
     case CHC_POLYGON:
     case CHC_MULTI_LINE_STRING:
+    case CHC_MULTI_POINT:
     case CHC_QBIT:
         out.ndims++;
         break;

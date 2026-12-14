@@ -65,17 +65,19 @@ ERROR:  pgch: no PG array type for "Nothing"
 -- Geometric types map onto their PostgreSQL counterparts, multi-forms as arrays
 SELECT t AS ch_type, c.type, c.ndims, c.nullable, c.is_column
   FROM unnest(ARRAY[
-    'Point', 'Ring', 'LineString', 'Polygon', 'MultiPolygon', 'MultiLineString'
+    'Point', 'Ring', 'LineString', 'MultiPoint', 'Polygon', 'MultiPolygon',
+    'MultiLineString'
 ]) AS t, pgch_pgcolumn(t) AS c;
      ch_type     |   type    | ndims | nullable | is_column 
 -----------------+-----------+-------+----------+-----------
  Point           | point     |     0 | f        | t
  Ring            | polygon   |     0 | f        | t
  LineString      | path      |     0 | f        | t
+ MultiPoint      | point[]   |     1 | f        | t
  Polygon         | polygon[] |     1 | f        | t
  MultiPolygon    | polygon[] |     2 | f        | t
  MultiLineString | path[]    |     1 | f        | t
-(6 rows)
+(7 rows)
 
 -- Decimal keeps precision and scale, width defaults come from the declaration
 SELECT t AS ch_type, c.type
@@ -228,7 +230,7 @@ SELECT t AS ch_type, c.type, c.ndims
 -- QBit adds one array dimension
 SELECT t AS ch_type, c.type, c.ndims, c.nullable
   FROM unnest(ARRAY[
-    'QBit(Float32, 2)', 'QBit(Float64, 2)', 'QBit(BFloat16, 2)',
+    'QBit(Float32, 2)', 'QBit(Float64, 2)', 'QBit(BFloat16, 2)', 'QBit(Int8, 2)',
     'Nullable(QBit(Float32, 2))', 'Array(QBit(Float32, 2))'
 ]) AS t, pgch_pgcolumn(t) AS c;
           ch_type           |        type        | ndims | nullable 
@@ -236,9 +238,10 @@ SELECT t AS ch_type, c.type, c.ndims, c.nullable
  QBit(Float32, 2)           | real[]             |     1 | f
  QBit(Float64, 2)           | double precision[] |     1 | f
  QBit(BFloat16, 2)          | real[]             |     1 | f
+ QBit(Int8, 2)              | smallint[]         |     1 | f
  Nullable(QBit(Float32, 2)) | real[]             |     1 | t
  Array(QBit(Float32, 2))    | real[]             |     2 | f
-(5 rows)
+(6 rows)
 
 -- Types PostgreSQL cannot represent report the ClickHouse declaration
 SELECT pgch_pgcolumn('Dynamic');
