@@ -312,6 +312,9 @@ SELECT pgch_roundtrip_as('Polygon',
        pgch_roundtrip_as('MultiPolygon',
                          ARRAY[ARRAY['((0,0),(1,1),(2,0))'],
                                ARRAY['((5,5),(6,6),(7,5))']]::polygon[]);
+SELECT pgch_roundtrip_as('MultiPoint', ARRAY['(1,2)', '(3,4)']::point[]),
+       pgch_roundtrip_as('MultiPoint', ARRAY[]::point[]),
+       pgch_roundtrip_as('Array(MultiPoint)', ARRAY[ARRAY['(1,2)'], ARRAY['(3,4)']]::point[]);
 
 -- Read geo columns into the other geometric types PostgreSQL has
 SELECT pgch_decode_typed(pgch_encode('LineString', '((1,1),(2,2))'::lseg),
@@ -666,6 +669,21 @@ WITH fixture AS (
 )
 SELECT pgch_decode(pgch_block(t, 1, payload)) AS decoded,
        substring(pgch_encode(t, v) FROM octet_length(pgch_encode(t, v))
+                 - octet_length(payload) + 1) = payload AS encoded
+  FROM fixture;
+
+-- ClickHouse 26.12 Native payloads, stride groups each holding their own bit
+-- planes, Int8 reading back signed
+WITH fixture(t, payload, v) AS (VALUES
+    ('QBit(Float32, 16, 8)',
+     '\x00fe01010101018179645000000000000000000000000000000000000000000000ff0000000000ff807866550000000000000000000000000000000000000000'::bytea,
+     '{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}'::real[]::text),
+    ('QBit(Int8, 4)', '\x020a0a0a0a0a0a0b', '{1,-1,0,127}'),
+    ('QBit(Int8, 16, 8)', '\xfffffffffff0ccaa0000000000f0ccaa',
+     '{-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,7}')
+)
+SELECT t, pgch_decode(pgch_block(t, 1, payload)) AS decoded,
+       substring(pgch_encode(t, v::real[]) FROM octet_length(pgch_encode(t, v::real[]))
                  - octet_length(payload) + 1) = payload AS encoded
   FROM fixture;
 

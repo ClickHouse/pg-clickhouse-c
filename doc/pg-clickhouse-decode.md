@@ -67,12 +67,13 @@ rules. Reading and writing may not preserve original types or values.
 | LowCardinality(T)            | T                           |                                           |                                                      |
 | Map(K,V)                     | record[]                    | composite[], T[][], text                  | One record per pair                                  |
 | MultiLineString              | path[]                      |                                           |                                                      |
+| MultiPoint                   | point[]                     |                                           |                                                      |
 | MultiPolygon                 | polygon[][]                 |                                           |                                                      |
 | Nested(...)                  | record[]                    | composite[], T[][], text                  | One record per nested row                            |
 | Nullable(T)                  | T                           |                                           | Sets nullable on the column                          |
 | Point                        | point                       |                                           |                                                      |
 | Polygon                      | polygon[]                   |                                           |                                                      |
-| QBit(T,N)                    | T[]                         |                                           | Transposes N elements to and from bit planes         |
+| QBit(T,N[,S])                | T[]                         |                                           | Stores each group of S elements as bit planes        |
 | Ring                         | polygon                     | lseg                                      | lseg requires two points                             |
 | SimpleAggregateFunction(f,T) | T                           |                                           | Stores values as T                                   |
 | String                       | text                        | bytea; input-compatible types             | bytea keeps raw bytes                                |

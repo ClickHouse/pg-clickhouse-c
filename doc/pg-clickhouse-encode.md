@@ -100,9 +100,11 @@ conversion.
 For PostgreSQL arrays, pass actual array OID. To pass `pgch_array`, use
 `ANYARRAYOID`. Missing conversion raises `ERRCODE_DATATYPE_MISMATCH`.
 
-`QBit(T, N)` takes a one-dimensional array of N non-NULL elements, converting
-each to T. `vector` values also fill QBit columns. BFloat16 truncates Float32
-to its leading 16 bits.
+`QBit(T, N[, S])` takes a one-dimensional array of N non-NULL elements,
+converting each to T. Stride S sets how many consecutive elements go in
+each group. QBit stores each group as bit planes. Omit S to store all N
+elements in one group. `vector` values also fill QBit columns. BFloat16
+truncates Float32 to its leading 16 bits.
 
 Pass a `Tuple` as a composite or an array of fields. Pass a `Map` as an array
 of composites or a two-dimensional array of key/value pairs, and `Nested` the
