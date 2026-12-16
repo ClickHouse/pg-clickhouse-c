@@ -288,6 +288,11 @@ ERROR:  expected 1 column, got 0
 -- Reject nested arrays where the column takes one dimension
 SELECT pgch_encode('Array(Int32)', ARRAY[[1, 2]]::int4[]);
 ERROR:  pgch: cannot encode anyarray into ClickHouse Array(Int32) (column "c")
+-- The same for text items, which convert through their output function
+SELECT pgch_encode('Array(String)', ARRAY[['a', 'b'], ['c', 'd']]::text[]);
+ERROR:  pgch: cannot encode anyarray into ClickHouse Array(String) (column "c")
+SELECT pgch_encode('Array(Nullable(String))', ARRAY[['a', NULL]]::text[]);
+ERROR:  pgch: cannot encode anyarray into ClickHouse Array(Nullable(String)) (column "c")
 SELECT pgch_encode('Array(Tuple(Int32))', ARRAY[[NULL]]::int4[]);
 ERROR:  pgch: cannot append NULL to NOT NULL Array(Tuple(Int32)) column "c"
 -- Reject coordinates into a Tuple that holds anything but Float64

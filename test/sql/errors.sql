@@ -208,6 +208,9 @@ SELECT pgch_decode('\x0000'::bytea);
 
 -- Reject nested arrays where the column takes one dimension
 SELECT pgch_encode('Array(Int32)', ARRAY[[1, 2]]::int4[]);
+-- The same for text items, which convert through their output function
+SELECT pgch_encode('Array(String)', ARRAY[['a', 'b'], ['c', 'd']]::text[]);
+SELECT pgch_encode('Array(Nullable(String))', ARRAY[['a', NULL]]::text[]);
 SELECT pgch_encode('Array(Tuple(Int32))', ARRAY[[NULL]]::int4[]);
 
 -- Reject coordinates into a Tuple that holds anything but Float64
