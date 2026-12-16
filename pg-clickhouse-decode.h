@@ -2248,9 +2248,8 @@ pgch__convert_init(
          * Tuple elements arrive unbuilt, so they need a converter also when
          * the element type stays record, as for an Array of Tuples that is a
          * field of a Tuple read as text */
-        if (OidIsValid(out_elem) &&
-            (out_elem != state->item_type || outtypmod >= 0 ||
-             state->item_type == RECORDOID)) {
+        if (OidIsValid(out_elem) && (out_elem != state->item_type || outtypmod >= 0 ||
+                                     state->item_type == RECORDOID)) {
             Oid elem_out = out_elem;
 
             if (state->item_type == RECORDOID) {
