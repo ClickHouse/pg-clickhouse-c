@@ -435,6 +435,19 @@ SELECT pgch_decode_as(pgch_encode('Map(String, Nullable(Int64))',
                       NULL::pairformat[]);
 SELECT pgch_decode(pgch_encode('Map(String, Int64)', ARRAY[]::pairformat[]));
 SELECT pgch_pgtype('Map(String, Int64)');
+-- A Map whose values are Maps: an Array of Tuples as a field of a Tuple
+CREATE TYPE mapformat AS (k text, v pairformat[]);
+SELECT pgch_decode(pgch_encode('Map(String, Map(String, Int64))',
+                               ARRAY[('o', ARRAY[('i', 1), ('j', 2)]::pairformat[]),
+                                     ('e', ARRAY[]::pairformat[])]::mapformat[]));
+SELECT pgch_decode_as(pgch_encode('Map(String, Map(String, Int64))',
+                                  ARRAY[('o', ARRAY[('i', 1)]::pairformat[])]::mapformat[]),
+                      NULL::mapformat[]);
+SELECT pgch_decode(pgch_encode('Array(Tuple(String, Array(Tuple(String, Int64))))',
+                               ARRAY[('o', ARRAY[('i', 1)]::pairformat[])]::mapformat[]));
+SELECT pgch_decode(pgch_encode('Tuple(String, Map(String, Int64))',
+                               ('o', ARRAY[('i', 1)]::pairformat[])::mapformat));
+SELECT pgch_pgtype('Map(String, Map(String, Int64))');
 -- An Array field is an unbuilt intermediate, not an array item, so its Tuple
 -- stays a record
 SELECT pgch_decode_as(b, NULL::text[]) AS from_value,
