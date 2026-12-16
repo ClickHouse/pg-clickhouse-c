@@ -2244,8 +2244,13 @@ pgch__convert_init(
 
         /* PostgreSQL reports array casts separately from scalar element casts,
          * and its COERCION_PATH_ARRAYCOERCE applies a type modifier per element
-         * Pass array column's type modifier to each element */
-        if (OidIsValid(out_elem) && (out_elem != state->item_type || outtypmod >= 0)) {
+         * Pass array column's type modifier to each element.
+         * Tuple elements arrive unbuilt, so they need a converter also when
+         * the element type stays record, as for an Array of Tuples that is a
+         * field of a Tuple read as text */
+        if (OidIsValid(out_elem) &&
+            (out_elem != state->item_type || outtypmod >= 0 ||
+             state->item_type == RECORDOID)) {
             Oid elem_out = out_elem;
 
             if (state->item_type == RECORDOID) {
