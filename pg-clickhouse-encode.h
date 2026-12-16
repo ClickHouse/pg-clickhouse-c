@@ -1555,6 +1555,12 @@ pgch__cast_value(
 ) {
     pgch__cast* cast = node->cast;
 
+    /* An inner dimension of an array arrives as a staged pgch_array, not as
+     * a datum: no cast or output function can take it */
+    if (from == ANYARRAYOID) {
+        return false;
+    }
+
     if (!cast || cast->from != from || cast->to != to) {
         Oid funcid;
         CoercionPathType path =
