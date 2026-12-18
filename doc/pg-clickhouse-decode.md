@@ -98,7 +98,8 @@ Text targets apply configured encoding policy. JSON arrives as a document string
 For composite targets, match field order and types. `T[]` spreads tuple fields
 into array elements when each field converts to `T` and no field is an array.
 `Map` and `Nested` add an outer array dimension. Nested arrays must be
-rectangular. A `text` target renders a PostgreSQL record or array literal.
+rectangular, except that NULL pads short sub-arrays of geo arrays, such as
+polygons with differing numbers of rings in a `MultiPolygon`. A `text` target renders a PostgreSQL record or array literal.
 Geometric tuple targets require matching coordinate shapes: two points for
 `box`, a point and radius for `circle`, and three coefficients for `line`.
 

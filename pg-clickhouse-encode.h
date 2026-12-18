@@ -1425,6 +1425,24 @@ pgch__append_points(
     pgch_array_end(w);
 }
 
+/* Decoding pads jagged geo arrays with NULL rings, lines or MultiPoint points */
+static bool
+pgch__geo_padded(const pgch__node* item) {
+    if (item->kind == CHC_MULTI_POINT) {
+        return true;
+    }
+    return item->layout == CHC_COL_ARRAY &&
+           (item->array.values->kind == CHC_RING ||
+            item->array.values->kind == CHC_LINE_STRING);
+}
+
+static void
+pgch__trim_nulls(pgch_array* arr) {
+    while (arr->len > 0 && arr->nulls[arr->len - 1]) {
+        arr->len--;
+    }
+}
+
 static pgch_array*
 pgch__nest_array(
     int level,
@@ -1989,7 +2007,12 @@ pgch__append_one(
         pgch_array_begin(w, col);
 
         chc_kind item_kind = pgch_column_kind(w, col);
+        bool trim = arr->ndim == 2 && pgch__geo_padded(pgch__cursor_node(w, col));
+
         for (size_t i = 0; i < arr->len; i++) {
+            if (trim) {
+                pgch__trim_nulls((pgch_array*)DatumGetPointer(arr->datums[i]));
+            }
             pgch__append_one(
                 w, 0, item_kind, arr->datums[i], child_valtype, arr->nulls[i]
             );

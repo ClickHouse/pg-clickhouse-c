@@ -217,6 +217,10 @@ SELECT pgch_encode('Array(Int32)', ARRAY[[1, 2]]::int4[]);
 SELECT pgch_encode('Array(String)', ARRAY[['a', 'b'], ['c', 'd']]::text[]);
 SELECT pgch_encode('Array(Nullable(String))', ARRAY[['a', NULL]]::text[]);
 SELECT pgch_encode('Array(Tuple(Int32))', ARRAY[[NULL]]::int4[]);
+-- Only trailing NULL items of a geo array are padding
+SELECT pgch_encode('MultiPolygon', ARRAY[[NULL, '((0,0),(1,1),(2,0))']]::polygon[]);
+-- Points may be Nullable, so NULL does not pad them
+SELECT pgch_encode('Array(Array(Point))', ARRAY[['(1,2)', NULL]]::point[]);
 
 -- Reject coordinates into a Tuple that holds anything but Float64
 SELECT pgch_encode('Tuple(Int32, Int32)', '((0,0),(1,1))'::box);

@@ -691,6 +691,23 @@ pgch__read_lc(
     );
 }
 
+/* Geo items read NULL only when empty, so NULL can pad a jagged geo array.
+ * Point is left out as Array(Array(Nullable(Point))) holds NULL points */
+static bool
+pgch__geo_items(chc_kind kind) {
+    switch (kind) {
+    case CHC_RING:
+    case CHC_LINE_STRING:
+    case CHC_POLYGON:
+    case CHC_MULTI_POLYGON:
+    case CHC_MULTI_LINE_STRING:
+    case CHC_MULTI_POINT:
+        return true;
+    default:
+        return false;
+    }
+}
+
 /*
  * Walk an array shaped type to element pgch_array, reporting how many
  * PostgreSQL dimensions it spans and type walk stopped on.
@@ -1624,6 +1641,7 @@ struct pgch_convert_state {
     pgch_convert_state* inner; /* Converts values to domain's base type */
 
     Oid item_type;
+    bool pad_jagged; /* Fill short sub-arrays with NULL */
     pgch_convert_state* elem_state;
     int16 typlen;
     bool typbyval;
@@ -1715,16 +1733,30 @@ pgch__convert_record_array(pgch_convert_state* state, Datum val) {
     return PointerGetDatum(out);
 }
 
+/* Size each dimension by its longest sub-array */
+static void
+pgch__array_dims(const pgch_array* slot, int* dims, int level) {
+    dims[level] = Max(dims[level], (int)slot->len);
+    for (size_t i = 0; slot->ndim > 1 && i < slot->len; i++) {
+        if (!slot->nulls[i]) {
+            pgch__array_dims(
+                (const pgch_array*)DatumGetPointer(slot->datums[i]), dims, level + 1
+            );
+        }
+    }
+}
+
 static bool
 pgch__flatten_array(
     pgch_array* slot,
     int* dims,
     int level,
+    bool pad,
     Datum* values,
     bool* nulls,
     size_t* idx
 ) {
-    if ((int)slot->len != dims[level]) {
+    if ((int)slot->len != dims[level] && !pad) {
         return false;
     }
 
@@ -1739,10 +1771,16 @@ pgch__flatten_array(
             pgch_array* child = (pgch_array*)DatumGetPointer(slot->datums[i]);
 
             if (slot->nulls[i] ||
-                !pgch__flatten_array(child, dims, level + 1, values, nulls, idx)) {
+                !pgch__flatten_array(child, dims, level + 1, pad, values, nulls, idx)) {
                 return false;
             }
         }
+    }
+
+    size_t span = slot->ndim > 1 ? ArrayGetNItems(slot->ndim - 1, &dims[level + 1]) : 1;
+
+    for (size_t n = (dims[level] - slot->len) * span; n > 0; n--) {
+        nulls[(*idx)++] = true;
     }
     return true;
 }
@@ -1788,10 +1826,9 @@ pgch__convert_array(pgch_convert_state* state, Datum val) {
             state->typalign
         ));
     } else {
-        int dims[MAXDIM]  = {};
-        int lbs[MAXDIM]   = {};
-        size_t idx        = 0;
-        pgch_array* probe = slot;
+        int dims[MAXDIM] = {};
+        int lbs[MAXDIM]  = {};
+        size_t idx       = 0;
 
         if (slot->ndim > MAXDIM) {
             pgch_errorf(
@@ -1803,19 +1840,18 @@ pgch__convert_array(pgch_convert_state* state, Datum val) {
         }
 
         for (int d = 0; d < slot->ndim; d++) {
-            dims[d] = (int)probe->len;
-            lbs[d]  = 1;
-            if (probe->ndim > 1 && probe->len > 0) {
-                probe = (pgch_array*)DatumGetPointer(probe->datums[0]);
-            }
+            lbs[d] = 1;
         }
+        pgch__array_dims(slot, dims, 0);
 
         size_t total    = ArrayGetNItems(slot->ndim, dims);
         Datum* flat     = palloc(sizeof(Datum) * total);
         bool* flatnulls = palloc0(sizeof(bool) * total);
 
         /* PostgreSQL arrays are rectangular, ClickHouse nested arrays are not */
-        if (!pgch__flatten_array(slot, dims, 0, flat, flatnulls, &idx)) {
+        if (!pgch__flatten_array(
+                slot, dims, 0, state->pad_jagged, flat, flatnulls, &idx
+            )) {
             pgch_error(
                 ERRCODE_ARRAY_SUBSCRIPT_ERROR,
                 "nested arrays must have sub-arrays with matching dimensions"
@@ -2237,9 +2273,10 @@ pgch__convert_init(
                                            : InvalidOid;
         Oid out_elem = OidIsValid(out_base) ? get_element_type(out_base) : InvalidOid;
 
-        state->item_type = pgch__array_item(ct, &leaf, &ndim);
-        state->intype    = get_array_type(state->item_type);
-        state->func      = pgch__convert_array;
+        state->item_type  = pgch__array_item(ct, &leaf, &ndim);
+        state->pad_jagged = pgch__geo_items(chc_type_kind(leaf));
+        state->intype     = get_array_type(state->item_type);
+        state->func       = pgch__convert_array;
 
         /* PostgreSQL reports array casts separately from scalar element casts,
          * and its COERCION_PATH_ARRAYCOERCE applies a type modifier per element
