@@ -1810,21 +1810,20 @@ pgch__convert_array(pgch_convert_state* state, Datum val) {
             }
         }
 
-        size_t total = ArrayGetNItems(slot->ndim, dims);
+        size_t total    = ArrayGetNItems(slot->ndim, dims);
+        Datum* flat     = palloc(sizeof(Datum) * total);
+        bool* flatnulls = palloc0(sizeof(bool) * total);
 
+        /* PostgreSQL arrays are rectangular, ClickHouse nested arrays are not */
+        if (!pgch__flatten_array(slot, dims, 0, flat, flatnulls, &idx)) {
+            pgch_error(
+                ERRCODE_ARRAY_SUBSCRIPT_ERROR,
+                "nested arrays must have sub-arrays with matching dimensions"
+            );
+        }
         if (total == 0) {
             val = PointerGetDatum(construct_empty_array(state->item_type));
         } else {
-            Datum* flat     = palloc(sizeof(Datum) * total);
-            bool* flatnulls = palloc0(sizeof(bool) * total);
-
-            /* PostgreSQL arrays are rectangular, ClickHouse nested arrays are not */
-            if (!pgch__flatten_array(slot, dims, 0, flat, flatnulls, &idx)) {
-                pgch_error(
-                    ERRCODE_ARRAY_SUBSCRIPT_ERROR,
-                    "nested arrays must have sub-arrays with matching dimensions"
-                );
-            }
             val = PointerGetDatum(construct_md_array(
                 flat,
                 flatnulls,
