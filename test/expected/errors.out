@@ -258,6 +258,15 @@ SELECT decode_status(f, 'text') AS text, decode_status(f, 'bytea') AS bytea
  ok   | ok
 (1 row)
 
+-- Keep String's trailing NUL, which is data rather than padding
+SELECT decode_status(s, 'text') AS text, decode_status(s, 'varchar') AS varchar,
+       decode_status(s, 'bytea') AS bytea
+  FROM (SELECT pgch_block('String', 1, '\x027300'::bytea)) AS t(s);
+       text       |     varchar      | bytea 
+------------------+------------------+-------
+ invalid encoding | invalid encoding | ok
+(1 row)
+
 DROP FUNCTION decode_status;
 -- Reject values with no cast to the column's PostgreSQL type
 SELECT pgch_roundtrip('IPv4', 1::numeric);
