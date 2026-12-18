@@ -141,6 +141,9 @@ ClickHouse cannot represent a nullable array. Call
 `pgch_writer_set_null_array(w, PGCH_NULL_ARRAY_EMPTY)` to write an empty array
 instead.
 
+Decoding pads jagged geo arrays with NULL rings, lines, or `MultiPoint`
+points, so writing drops trailing NULL items from such sub-arrays.
+
 ## Recover from row errors
 
 Zero-initialize `pgch_checkpoint`. Call `pgch_writer_checkpoint` before

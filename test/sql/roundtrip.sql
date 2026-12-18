@@ -312,6 +312,21 @@ SELECT pgch_roundtrip_as('Polygon',
        pgch_roundtrip_as('MultiPolygon',
                          ARRAY[ARRAY['((0,0),(1,1),(2,0))'],
                                ARRAY['((5,5),(6,6),(7,5))']]::polygon[]);
+
+-- Pad jagged geo arrays with NULL items, which writing drops again
+SELECT pgch_roundtrip_as('MultiPolygon',
+                         ARRAY[ARRAY['((0,0),(4,0),(0,4))', '((1,1),(2,1),(1,2))'],
+                               ARRAY['((5,5),(6,6),(7,5))', NULL]]::polygon[]) AS hole,
+       pgch_roundtrip_as('Array(Polygon)',
+                         ARRAY[ARRAY[NULL, NULL],
+                               ARRAY['((0,0),(1,1),(2,0))', '((5,5),(6,6),(7,5))']]::polygon[]) AS empty,
+       pgch_roundtrip_as('Array(MultiLineString)',
+                         ARRAY[ARRAY['[(0,0),(1,1)]', NULL],
+                               ARRAY['[(0,0),(1,1)]', '[(2,2),(3,3)]']]::path[]) AS lines,
+       pgch_roundtrip_as('Array(MultiPoint)',
+                         ARRAY[ARRAY['(1,2)', NULL], ARRAY['(3,4)', '(5,6)']]::point[]) AS points;
+SELECT pgch_encode('MultiPolygon', ARRAY[['((0,0),(1,1),(2,0))', NULL]]::polygon[]) =
+       pgch_encode('MultiPolygon', ARRAY[['((0,0),(1,1),(2,0))']]::polygon[]) AS trimmed;
 SELECT pgch_roundtrip_as('MultiPoint', ARRAY['(1,2)', '(3,4)']::point[]),
        pgch_roundtrip_as('MultiPoint', ARRAY[]::point[]),
        pgch_roundtrip_as('Array(MultiPoint)', ARRAY[ARRAY['(1,2)'], ARRAY['(3,4)']]::point[]);

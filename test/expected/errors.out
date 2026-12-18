@@ -301,6 +301,12 @@ SELECT pgch_encode('Array(Nullable(String))', ARRAY[['a', NULL]]::text[]);
 ERROR:  pgch: cannot encode anyarray into ClickHouse Array(Nullable(String)) (column "c")
 SELECT pgch_encode('Array(Tuple(Int32))', ARRAY[[NULL]]::int4[]);
 ERROR:  pgch: cannot append NULL to NOT NULL Array(Tuple(Int32)) column "c"
+-- Only trailing NULL items of a geo array are padding
+SELECT pgch_encode('MultiPolygon', ARRAY[[NULL, '((0,0),(1,1),(2,0))']]::polygon[]);
+ERROR:  pgch: cannot append NULL to NOT NULL MultiPolygon column "c"
+-- Points may be Nullable, so NULL does not pad them
+SELECT pgch_encode('Array(Array(Point))', ARRAY[['(1,2)', NULL]]::point[]);
+ERROR:  pgch: cannot append NULL to NOT NULL Array(Array(Point)) column "c"
 -- Reject coordinates into a Tuple that holds anything but Float64
 SELECT pgch_encode('Tuple(Int32, Int32)', '((0,0),(1,1))'::box);
 ERROR:  pgch: coordinates into column "c"
