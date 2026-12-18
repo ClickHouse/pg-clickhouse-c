@@ -24,7 +24,7 @@ FROM (VALUES
  valid                           | {acn}     | {acn}      | {acn}
  nul byte                        | {a}       | {an}       | {a�n}
  nul & invalid octet             | {a}       | {ano}      | {a�n�o}
- invalid octet & nul             | {an}      | {ano}      | {an�o}
+ invalid octet & nul             | {an}      | {ano}      | {an�o�}
  valid 2-octet sequence          | {añn}     | {añn}      | {añn}
  invalid 2-octet sequence        | {a}       | {a(n}      | {a�(n}
  valid 3-octet sequence          | {a₡n}     | {a₡n}      | {a₡n}

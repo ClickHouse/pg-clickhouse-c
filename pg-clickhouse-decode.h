@@ -1637,6 +1637,7 @@ struct pgch_convert_state {
 
     CoercionPathType ctype;
     pgch_encoding_check encoding_check;
+    bool padded; /* FixedString pads with trailing NUL */
 };
 
 static inline Datum
@@ -1980,16 +1981,16 @@ pgch__mbcharlen(int encoding, const char* p, size_t remaining) {
     return pg_encoding_verifymbchar(encoding, p, (int)remaining);
 }
 
-/* Drop trailing NUL padding, then handle invalid bytes according to check */
+/* Drop FixedString's NUL padding, then handle invalid bytes according to check */
 static Datum
-pgch__checked_text(pgch_encoding_check check, Datum val) {
+pgch__checked_text(pgch_encoding_check check, bool padded, Datum val) {
     bytea* b      = DatumGetByteaPP(val);
     const char* p = VARDATA_ANY(b);
     size_t width  = VARSIZE_ANY_EXHDR(b);
     size_t len    = width;
     int encoding  = GetDatabaseEncoding();
 
-    while (len > 0 && p[len - 1] == 0) {
+    while (padded && len > 0 && p[len - 1] == 0) {
         len--;
     }
 
@@ -2035,7 +2036,7 @@ pgch__checked_text(pgch_encoding_check check, Datum val) {
 
 static Datum
 pgch__convert_text(pgch_convert_state* state, Datum val) {
-    return pgch__checked_text(state->encoding_check, val);
+    return pgch__checked_text(state->encoding_check, state->padded, val);
 }
 
 /* varchar and bpchar share text's layout, leaving only length to enforce */
@@ -2217,6 +2218,7 @@ pgch__convert_init(
     state->typmod         = outtypmod;
     state->ctype          = COERCION_PATH_NONE;
     state->encoding_check = encoding_check;
+    state->padded         = chc_type_kind(ct) == CHC_FIXED_STRING;
 
     /* Integer targets take Interval's unit count, keeping nanoseconds */
     if (chc_type_kind(ct) == CHC_INTERVAL && outtype != INT2OID && outtype != INT4OID &&

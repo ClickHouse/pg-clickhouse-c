@@ -184,6 +184,10 @@ SELECT decode_status(d, 'bytea') AS bytea, decode_status(d, 'text') AS text,
 -- Drop trailing NUL padding without declared ClickHouse type
 SELECT decode_status(f, 'text') AS text, decode_status(f, 'bytea') AS bytea
   FROM (SELECT pgch_block('FixedString(4)', 1, '\x66730000'::bytea)) AS t(f);
+-- Keep String's trailing NUL, which is data rather than padding
+SELECT decode_status(s, 'text') AS text, decode_status(s, 'varchar') AS varchar,
+       decode_status(s, 'bytea') AS bytea
+  FROM (SELECT pgch_block('String', 1, '\x027300'::bytea)) AS t(s);
 
 DROP FUNCTION decode_status;
 
